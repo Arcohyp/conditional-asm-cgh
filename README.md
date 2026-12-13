@@ -138,6 +138,23 @@ python -m conditional_asm_cgh.scripts.make_paper_figures_a3 \
   --outdir ./figures
 ```
 
+## Packed inference (GPU 2.59x, no retraining)
+
+`utils/packed.py` ports three inference-only rewrites (from `deploy_cpu_exp/opt_pipeline.py`)
+that speed up the freq model on GPU **58.0 -> 22.4 ms @ 4K (2160x3840), 2.59x**, with no
+model/weight/training changes and float32-level accuracy (PSNR 75.4 dB vs reference):
+
+1. `ComplexConv2d`/`Transpose` -> two-channel real block-matrix conv (one conv call instead of 4),
+2. cache the $(z, \lambda)$ frequency multiplier M,
+3. drop the two cancelling fftshift/ifftshift in ASM.
+
+```python
+from conditional_asm_cgh.utils.packed import PackedFreqModel
+packed = PackedFreqModel(model, device, n, m)
+M = packed.build_M(z, wavelength, pitch)   # cache once per (z, wavelength)
+recon = packed.forward(amp, phase, M, Hf, Hb)
+```
+
 ## Reproduction checklist
 
 To reproduce the main results in the paper, run the shell scripts in this order:
